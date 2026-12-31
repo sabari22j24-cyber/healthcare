@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Rainwater Planner",
+    "name": "Healthcare Organizer",
     "slug": "rainwater-planner",
     "scheme": "rainwater-planner",
     "version": "1.0.0",
@@ -8,7 +8,15 @@
       "expo-router",
       "expo-status-bar",
       "@react-native-community/datetimepicker",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B5255",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220
+        }
+      ]
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -18,9 +26,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0B5255",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
