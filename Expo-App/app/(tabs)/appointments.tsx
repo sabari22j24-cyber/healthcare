@@ -1,5 +1,8 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import type { Appointment } from '../../type';
 import { colors, font, spacing } from '../../theme';
 import { AppButton, AppInput, AppCard } from '../../components';
@@ -8,15 +11,24 @@ import { useAppState } from '../../context';
 export default function AppointmentsScreen() {
   const { appointments, addAppointment } = useAppState();
   const [doctor, setDoctor] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedTime, setSelectedTime] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
 
   const submitAppointment = () => {
-    if (!doctor.trim() || !date.trim() || !time.trim()) {
+    if (!doctor.trim()) {
       setError('Enter a doctor, date, and time.');
       return;
     }
+
+    const date = selectedDate.toISOString().slice(0, 10);
+    const time = selectedTime.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
 
     const appointment: Appointment = {
       id: `${Date.now()}`,
@@ -29,9 +41,33 @@ export default function AppointmentsScreen() {
 
     addAppointment(appointment);
     setDoctor('');
-    setDate('');
-    setTime('');
     setError('');
+  };
+
+  const onDateChange = (
+    _event: DateTimePickerEvent,
+    date?: Date,
+  ) => {
+    if (Platform.OS !== 'ios') {
+      setShowDatePicker(false);
+    }
+    if (date) {
+      setSelectedDate(date);
+      setError('');
+    }
+  };
+
+  const onTimeChange = (
+    _event: DateTimePickerEvent,
+    time?: Date,
+  ) => {
+    if (Platform.OS !== 'ios') {
+      setShowTimePicker(false);
+    }
+    if (time) {
+      setSelectedTime(time);
+      setError('');
+    }
   };
 
   return (
@@ -45,18 +81,37 @@ export default function AppointmentsScreen() {
           onChangeText={setDoctor}
           placeholder="Doctor name"
         />
-        <AppInput
-          label="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-        />
-        <AppInput
-          label="Time"
-          value={time}
-          onChangeText={setTime}
-          placeholder="HH:MM"
-        />
+        <View style={styles.pickerRow}>
+          <AppButton
+            title={selectedDate.toLocaleDateString()}
+            onPress={() => setShowDatePicker(true)}
+            variant="secondary"
+            style={styles.pickerButton}
+          />
+          <AppButton
+            title={selectedTime.toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
+            onPress={() => setShowTimePicker(true)}
+            variant="secondary"
+            style={styles.pickerButton}
+          />
+        </View>
+        {showDatePicker ? (
+          <DateTimePicker
+            mode="date"
+            value={selectedDate}
+            onChange={onDateChange}
+          />
+        ) : null}
+        {showTimePicker ? (
+          <DateTimePicker
+            mode="time"
+            value={selectedTime}
+            onChange={onTimeChange}
+          />
+        ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <AppButton title="Add appointment" onPress={submitAppointment} />
       </AppCard>
@@ -87,6 +142,8 @@ const styles = StyleSheet.create({
   title: { color: colors.primaryText, fontSize: font.size.title, fontWeight: font.weight.extrabold, marginBottom: spacing.xl },
   formCard: { marginBottom: spacing.xl },
   formTitle: { color: colors.primaryText, fontSize: font.size.xl, fontWeight: font.weight.bold, marginBottom: spacing.md },
+  pickerRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  pickerButton: { flex: 1, minWidth: 0 },
   card: { marginBottom: spacing.md },
   error: { color: '#B42318', fontSize: font.size.sm, fontWeight: font.weight.bold, marginBottom: spacing.md },
   empty: { color: colors.secondaryText, textAlign: 'center', marginTop: spacing.lg },
