@@ -1,4 +1,4 @@
-import type { RainwaterInput, RainwaterResult } from '../types/rainwater';
+import type { RainwaterInput, RainwaterResult } from '../type/rainwater';
 
 const toFiniteNumber = (value: number) => (Number.isFinite(value) ? value : 0);
 
