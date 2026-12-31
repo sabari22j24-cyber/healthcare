@@ -1,0 +1,112 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { Appointment, Note, Question } from '../type';
+import { readStorage, writeStorage } from '../lib/storage';
+
+const SETTINGS_KEY = '@rainwater-planner/settings';
+
+type StoredSettings = {
+  notificationsEnabled: boolean;
+};
+
+type AppState = {
+  notificationsEnabled: boolean;
+  appointments: Appointment[];
+  notes: Note[];
+  questions: Question[];
+  setNotificationsEnabled: (enabled: boolean) => Promise<void>;
+  addAppointment: (appointment: Appointment) => void;
+  addNote: (note: Note) => void;
+  addQuestion: (question: Question) => void;
+};
+
+const AppStateContext = createContext<AppState | null>(null);
+
+type AppStateProviderProps = {
+  children: ReactNode;
+};
+
+export function AppStateProvider({ children }: AppStateProviderProps) {
+  const [notificationsEnabled, setNotificationsState] = useState(true);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    void readStorage<StoredSettings>(SETTINGS_KEY).then((result) => {
+      if (active && result.ok && result.value) {
+        setNotificationsState(result.value.notificationsEnabled);
+      }
+      if (active) {
+        setSettingsLoaded(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!settingsLoaded) {
+      return;
+    }
+
+    void writeStorage<StoredSettings>(SETTINGS_KEY, {
+      notificationsEnabled,
+    });
+  }, [notificationsEnabled, settingsLoaded]);
+
+  const setNotificationsEnabled = async (enabled: boolean) => {
+    setNotificationsState(enabled);
+  };
+
+  const addAppointment = (appointment: Appointment) => {
+    setAppointments((current) => [...current, appointment]);
+  };
+
+  const addNote = (note: Note) => {
+    setNotes((current) => [...current, note]);
+  };
+
+  const addQuestion = (question: Question) => {
+    setQuestions((current) => [...current, question]);
+  };
+
+  const value = useMemo<AppState>(
+    () => ({
+      notificationsEnabled,
+      appointments,
+      notes,
+      questions,
+      setNotificationsEnabled,
+      addAppointment,
+      addNote,
+      addQuestion,
+    }),
+    [notificationsEnabled, appointments, notes, questions],
+  );
+
+  return (
+    <AppStateContext.Provider value={value}>
+      {children}
+    </AppStateContext.Provider>
+  );
+}
+
+export function useAppState(): AppState {
+  const context = useContext(AppStateContext);
+  if (!context) {
+    throw new Error('useAppState must be used within AppStateProvider');
+  }
+  return context;
+}

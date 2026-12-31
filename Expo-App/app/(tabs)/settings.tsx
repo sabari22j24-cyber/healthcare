@@ -1,9 +1,9 @@
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { useState } from 'react';
+import { useAppState } from '../../context/AppStateContext';
 import { colors, font, spacing } from '../../theme';
 
 export default function SettingsScreen() {
-  const [notifications, setNotifications] = useState(true);
+  const { notificationsEnabled, setNotificationsEnabled } = useAppState();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -14,8 +14,8 @@ export default function SettingsScreen() {
           <Text style={styles.detail}>Appointment reminders</Text>
         </View>
         <Switch
-          value={notifications}
-          onValueChange={setNotifications}
+          value={notificationsEnabled}
+          onValueChange={(enabled) => void setNotificationsEnabled(enabled)}
           trackColor={{ false: colors.border, true: colors.accent }}
         />
       </View>
