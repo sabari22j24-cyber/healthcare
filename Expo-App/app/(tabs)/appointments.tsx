@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import type { Appointment } from '../../type';
+import type { Appointment, AppointmentStatus } from '../../type';
 import { colors, font, spacing } from '../../theme';
 import { AppButton, AppInput, AppCard } from '../../components';
 import { useAppState } from '../../context';
@@ -17,15 +17,66 @@ export default function AppointmentsScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
-  const sortedAppointments = useMemo(
-    () =>
-      [...appointments].sort((first, second) =>
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<
+    AppointmentStatus | 'all'
+  >('all');
+  const [dateFilter, setDateFilter] = useState<'all' | 'upcoming' | 'past'>(
+    'all',
+  );
+  const filteredAppointments = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const now = Date.now();
+
+    return [...appointments]
+      .filter((appointment) => {
+        const matchesSearch =
+          !query ||
+          [
+            appointment.title,
+            appointment.clinician,
+            appointment.date,
+            appointment.time,
+            appointment.location,
+            appointment.notes,
+          ]
+            .filter((value): value is string => typeof value === 'string')
+            .some((value) => value.toLowerCase().includes(query));
+        const matchesStatus =
+          statusFilter === 'all' || appointment.status === statusFilter;
+        const timestamp = new Date(
+          `${appointment.date}T${appointment.time}`,
+        ).getTime();
+        const matchesDate =
+          dateFilter === 'all' ||
+          (dateFilter === 'upcoming' &&
+            Number.isFinite(timestamp) &&
+            timestamp >= now) ||
+          (dateFilter === 'past' &&
+            Number.isFinite(timestamp) &&
+            timestamp < now);
+
+        return matchesSearch && matchesStatus && matchesDate;
+      })
+      .sort((first, second) =>
         `${first.date}T${first.time}`.localeCompare(
           `${second.date}T${second.time}`,
         ),
-      ),
-    [appointments],
-  );
+      );
+  }, [appointments, search, statusFilter, dateFilter]);
+
+  const statuses: Array<AppointmentStatus | 'all'> = [
+    'all',
+    'scheduled',
+    'rescheduled',
+    'completed',
+    'cancelled',
+  ];
+  const dateRanges: Array<'all' | 'upcoming' | 'past'> = [
+    'all',
+    'upcoming',
+    'past',
+  ];
 
   const submitAppointment = () => {
     if (!doctor.trim()) {
@@ -126,10 +177,45 @@ export default function AppointmentsScreen() {
         <AppButton title="Add appointment" onPress={submitAppointment} />
       </AppCard>
 
+      <AppInput
+        label="Search appointments"
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Doctor, date, location..."
+        autoCapitalize="none"
+        returnKeyType="search"
+      />
+      <Text style={styles.filterLabel}>Status</Text>
+      <View style={styles.filters}>
+        {statuses.map((status) => (
+          <AppButton
+            key={status}
+            title={status}
+            onPress={() => setStatusFilter(status)}
+            variant={statusFilter === status ? 'primary' : 'secondary'}
+            style={styles.filterButton}
+          />
+        ))}
+      </View>
+      <Text style={styles.filterLabel}>Date</Text>
+      <View style={styles.filters}>
+        {dateRanges.map((range) => (
+          <AppButton
+            key={range}
+            title={range}
+            onPress={() => setDateFilter(range)}
+            variant={dateFilter === range ? 'primary' : 'secondary'}
+            style={styles.filterButton}
+          />
+        ))}
+      </View>
+
       {appointments.length === 0 ? (
         <Text style={styles.empty}>No appointments scheduled.</Text>
+      ) : filteredAppointments.length === 0 ? (
+        <Text style={styles.empty}>No appointments match these filters.</Text>
       ) : (
-        sortedAppointments.map((appointment) => (
+        filteredAppointments.map((appointment) => (
           <Pressable
             key={appointment.id}
             onPress={() =>
@@ -170,4 +256,7 @@ const styles = StyleSheet.create({
   cardTitle: { color: colors.primaryText, fontSize: font.size.xl, fontWeight: font.weight.bold },
   detail: { color: colors.secondaryText, marginTop: spacing.xs },
   status: { color: colors.accent, fontSize: font.size.sm, fontWeight: font.weight.bold, marginTop: spacing.md, textTransform: 'capitalize' },
+  filterLabel: { color: colors.primaryText, fontSize: font.size.sm, fontWeight: font.weight.bold, marginBottom: spacing.xs, marginTop: spacing.sm },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm },
+  filterButton: { minHeight: 38, paddingHorizontal: spacing.md },
 });
