@@ -7,10 +7,12 @@ import DateTimePicker, {
 import { AppButton, AppCard, AppInput } from '../../components';
 import { useAppState } from '../../context';
 import { colors, font, spacing } from '../../theme';
+import type { Note } from '../../type';
 
 export default function AppointmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { appointments, updateAppointment, deleteAppointment } = useAppState();
+  const { appointments, notes, updateAppointment, deleteAppointment, addNote } =
+    useAppState();
   const appointment = appointments.find((item) => item.id === id);
   const [editing, setEditing] = useState(false);
   const [doctor, setDoctor] = useState(appointment?.clinician ?? '');
@@ -20,6 +22,13 @@ export default function AppointmentDetailScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteContent, setNoteContent] = useState('');
+  const [noteError, setNoteError] = useState('');
+
+  const linkedNotes = appointment
+    ? notes.filter((note) => note.appointmentId === appointment.id)
+    : [];
 
   if (!appointment) {
     return (
@@ -107,6 +116,27 @@ export default function AppointmentDetailScreen() {
       next.setHours(time.getHours(), time.getMinutes(), 0, 0);
       setSelectedDate(next);
     }
+  };
+
+  const addVisitNote = () => {
+    if (!noteTitle.trim() || !noteContent.trim()) {
+      setNoteError('Enter a title and short visit note.');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const note: Note = {
+      id: `note-${Date.now()}`,
+      title: noteTitle.trim(),
+      content: noteContent.trim(),
+      createdAt: now,
+      appointmentId: appointment.id,
+    };
+
+    addNote(note);
+    setNoteTitle('');
+    setNoteContent('');
+    setNoteError('');
   };
 
   return (
@@ -216,6 +246,35 @@ export default function AppointmentDetailScreen() {
           />
         </View>
       )}
+      <AppCard style={styles.noteCard}>
+        <Text style={styles.cardTitle}>Visit note</Text>
+        <AppInput
+          label="Title"
+          value={noteTitle}
+          onChangeText={setNoteTitle}
+          placeholder="Visit summary"
+        />
+        <AppInput
+          label="Short note"
+          value={noteContent}
+          onChangeText={setNoteContent}
+          placeholder="Add a short visit note"
+          multiline
+          numberOfLines={3}
+        />
+        {noteError ? <Text style={styles.error}>{noteError}</Text> : null}
+        <AppButton title="Add note" onPress={addVisitNote} />
+      </AppCard>
+      {linkedNotes.length > 0 ? (
+        <View style={styles.noteList}>
+          {linkedNotes.map((note) => (
+            <AppCard key={note.id} style={styles.savedNote}>
+              <Text style={styles.cardTitle}>{note.title}</Text>
+              <Text style={styles.value}>{note.content}</Text>
+            </AppCard>
+          ))}
+        </View>
+      ) : null}
       <AppButton
         title="Back"
         onPress={() => router.back()}
@@ -290,5 +349,14 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     flex: 1,
+  },
+  noteCard: {
+    marginTop: spacing.lg,
+  },
+  noteList: {
+    marginTop: spacing.md,
+  },
+  savedNote: {
+    marginBottom: spacing.sm,
   },
 });
