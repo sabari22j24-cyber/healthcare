@@ -3,11 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
+import * as Notifications from 'expo-notifications';
 import type { Appointment, Note, Question } from '../type';
-import { readStorage, writeStorage } from '../lib/storage';
+import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 
 const SETTINGS_KEY = '@rainwater-planner/settings';
 
@@ -21,6 +23,7 @@ type AppState = {
   notes: Note[];
   questions: Question[];
   setNotificationsEnabled: (enabled: boolean) => Promise<void>;
+  clearAllData: () => Promise<void>;
   addAppointment: (appointment: Appointment) => void;
   updateAppointment: (appointment: Appointment) => void;
   deleteAppointment: (appointmentId: string) => void;
@@ -43,17 +46,15 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const settingsVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
+    const version = settingsVersion.current;
 
     void readStorage<StoredSettings>(SETTINGS_KEY).then((result) => {
-      if (active && result.ok && result.value) {
+      if (active && version === settingsVersion.current && result.ok && result.value) {
         setNotificationsState(result.value.notificationsEnabled);
-      }
-      if (active) {
-        setSettingsLoaded(true);
       }
     });
 
@@ -62,18 +63,44 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!settingsLoaded) {
-      return;
+  const setNotificationsEnabled = async (enabled: boolean) => {
+    settingsVersion.current += 1;
+    const result = await writeStorage<StoredSettings>(SETTINGS_KEY, {
+      notificationsEnabled: enabled,
+    });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    setNotificationsState(enabled);
+  };
+
+  const clearAllData = async () => {
+    settingsVersion.current += 1;
+    const errors: string[] = [];
+
+    try {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+    } catch (error) {
+      errors.push(
+        error instanceof Error
+          ? error.message
+          : 'Could not cancel scheduled reminders',
+      );
     }
 
-    void writeStorage<StoredSettings>(SETTINGS_KEY, {
-      notificationsEnabled,
-    });
-  }, [notificationsEnabled, settingsLoaded]);
+    const storageResult = await removeStorage(SETTINGS_KEY);
+    if (!storageResult.ok) {
+      errors.push(storageResult.error);
+    }
 
-  const setNotificationsEnabled = async (enabled: boolean) => {
-    setNotificationsState(enabled);
+    setAppointments([]);
+    setNotes([]);
+    setQuestions([]);
+    setNotificationsState(true);
+
+    if (errors.length > 0) {
+      throw new Error(`Some data could not be removed: ${errors.join('; ')}`);
+    }
   };
 
   const addAppointment = (appointment: Appointment) => {
@@ -127,6 +154,7 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       notes,
       questions,
       setNotificationsEnabled,
+      clearAllData,
       addAppointment,
       updateAppointment,
       deleteAppointment,
