@@ -45,6 +45,10 @@ export default function AppointmentDetailScreen() {
   const [editNoteContent, setEditNoteContent] = useState('');
   const [selectedSuggestionKey, setSelectedSuggestionKey] = useState<string | null>(null);
   const [suggestionDraft, setSuggestionDraft] = useState('');
+  const [customQuestionDraft, setCustomQuestionDraft] = useState('');
+  const [customQuestionError, setCustomQuestionError] = useState('');
+  const [editingCustomQuestionId, setEditingCustomQuestionId] = useState<string | null>(null);
+  const [editingCustomQuestionDraft, setEditingCustomQuestionDraft] = useState('');
 
   const linkedNotes = appointment
     ? notes.filter((note) => note.appointmentId === appointment.id)
@@ -255,6 +259,34 @@ export default function AppointmentDetailScreen() {
 
     setSelectedSuggestionKey(key);
     setError('');
+  };
+
+  const addCustomQuestion = () => {
+    const text = customQuestionDraft.trim();
+    if (!text) {
+      setCustomQuestionError('Enter a question.');
+      return;
+    }
+
+    addQuestion(toQuestion(text, 'custom'));
+    setCustomQuestionDraft('');
+    setCustomQuestionError('');
+  };
+
+  const saveCustomQuestion = (questionId: string) => {
+    const text = editingCustomQuestionDraft.trim();
+    if (!text) {
+      setCustomQuestionError('Enter a question.');
+      return;
+    }
+
+    const question = questions.find((item) => item.id === questionId);
+    if (question) {
+      updateQuestion({ ...question, text });
+    }
+    setEditingCustomQuestionId(null);
+    setEditingCustomQuestionDraft('');
+    setCustomQuestionError('');
   };
 
   return (
@@ -523,6 +555,79 @@ export default function AppointmentDetailScreen() {
           )}
         </AppCard>
       ) : null}
+      <AppCard style={styles.templateCard}>
+        <Text style={styles.cardTitle}>Custom questions</Text>
+        <AppInput
+          label="Question"
+          value={customQuestionDraft}
+          onChangeText={(text) => {
+            setCustomQuestionDraft(text);
+            setCustomQuestionError('');
+          }}
+          placeholder="Type a question for the clinician"
+          multiline
+          numberOfLines={2}
+        />
+        {customQuestionError ? (
+          <Text style={styles.error}>{customQuestionError}</Text>
+        ) : null}
+        <AppButton title="Add question" onPress={addCustomQuestion} />
+
+        {questions
+          .filter((question) => question.category === 'custom')
+          .map((question) => (
+            <View key={question.id} style={styles.customQuestionItem}>
+              {editingCustomQuestionId === question.id ? (
+                <>
+                  <AppInput
+                    label="Question"
+                    value={editingCustomQuestionDraft}
+                    onChangeText={setEditingCustomQuestionDraft}
+                    multiline
+                    numberOfLines={2}
+                  />
+                  <View style={styles.templateActions}>
+                    <AppButton
+                      title="Save"
+                      onPress={() => saveCustomQuestion(question.id)}
+                      style={styles.templateActionButton}
+                    />
+                    <AppButton
+                      title="Cancel"
+                      onPress={() => {
+                        setEditingCustomQuestionId(null);
+                        setCustomQuestionError('');
+                      }}
+                      variant="secondary"
+                      style={styles.templateActionButton}
+                    />
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.templateQuestion}>{question.text}</Text>
+                  <View style={styles.templateActions}>
+                    <AppButton
+                      title="Edit"
+                      onPress={() => {
+                        setEditingCustomQuestionId(question.id);
+                        setEditingCustomQuestionDraft(question.text);
+                        setCustomQuestionError('');
+                      }}
+                      style={styles.templateActionButton}
+                    />
+                    <AppButton
+                      title="Remove"
+                      onPress={() => deleteQuestion(question.id)}
+                      variant="secondary"
+                      style={styles.templateActionButton}
+                    />
+                  </View>
+                </>
+              )}
+            </View>
+          ))}
+      </AppCard>
       <AppButton
         title="Back"
         onPress={() => router.back()}
@@ -647,5 +752,11 @@ const styles = StyleSheet.create({
   },
   templateActionButton: {
     flex: 1,
+  },
+  customQuestionItem: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
   },
 });
