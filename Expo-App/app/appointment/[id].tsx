@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Platform,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -84,6 +92,10 @@ export default function AppointmentDetailScreen() {
         ),
       )[0];
   }, [appointments]);
+  const appointmentQuestions = questions.filter(
+    (question) =>
+      question.appointmentId === (nextAppointment?.id ?? appointment?.id),
+  );
 
   if (!appointment) {
     return (
@@ -325,6 +337,35 @@ export default function AppointmentDetailScreen() {
     const question = questions.find((item) => item.id === questionId);
     if (question) {
       updateQuestion({ ...question, appointmentId: targetId });
+    }
+  };
+
+  const shareQuestionList = async () => {
+    if (appointmentQuestions.length === 0) {
+      return;
+    }
+
+    const appointmentLabel = nextAppointment
+      ? `${nextAppointment.date} at ${nextAppointment.time}`
+      : appointment.title;
+    const list = appointmentQuestions
+      .map(
+        (question, index) =>
+          `${index + 1}. ${question.text} (${question.priority ?? 'normal'} priority; ${question.asked ? 'asked' : 'not asked'})`,
+      )
+      .join('\n');
+
+    try {
+      await Share.share({
+        title: 'Questions for my appointment',
+        message: `Questions for ${appointmentLabel}\n\n${list}`,
+      });
+    } catch (shareError) {
+      const message =
+        shareError instanceof Error
+          ? shareError.message
+          : 'Unable to open the share dialog.';
+      Alert.alert('Could not share questions', message);
     }
   };
 
@@ -631,6 +672,13 @@ export default function AppointmentDetailScreen() {
             New questions are grouped under {nextAppointment.date} at {nextAppointment.time}.
           </Text>
         ) : null}
+        <AppButton
+          title="Share question list"
+          onPress={() => void shareQuestionList()}
+          disabled={appointmentQuestions.length === 0}
+          variant="secondary"
+          style={styles.shareButton}
+        />
         <AppInput
           label="Question"
           value={customQuestionDraft}
@@ -825,6 +873,9 @@ const styles = StyleSheet.create({
   },
   templateCard: {
     marginTop: spacing.lg,
+  },
+  shareButton: {
+    marginBottom: spacing.md,
   },
   disclaimer: {
     color: colors.secondaryText,
