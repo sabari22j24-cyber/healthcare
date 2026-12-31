@@ -74,6 +74,7 @@ export function toQuestion(
   templateText: string,
   category: string,
   appointmentId?: string,
+  templateKey?: string,
 ): Question {
   return {
     id: `question-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -81,5 +82,8 @@ export function toQuestion(
     category,
     createdAt: new Date().toISOString(),
     appointmentId,
+    templateKey,
+    priority: 'normal',
+    asked: false,
   };
 }

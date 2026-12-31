@@ -4,7 +4,12 @@ import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-nativ
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { AppButton, AppCard, AppInput } from '../../components';
+import {
+  AppButton,
+  AppCard,
+  AppInput,
+  QuestionTrackingControls,
+} from '../../components';
 import { useAppState } from '../../context';
 import { colors, font, spacing } from '../../theme';
 import type { Note } from '../../type';
@@ -261,9 +266,9 @@ export default function AppointmentDetailScreen() {
 
     const existing = questions.find(
       (question) =>
-        question.text === originalText &&
-        question.category === category &&
-        question.appointmentId === (nextAppointment?.id ?? appointment.id),
+        question.appointmentId === (nextAppointment?.id ?? appointment.id) &&
+        (question.templateKey === key ||
+          (question.text === originalText && question.category === category)),
     );
 
     if (existing) {
@@ -277,6 +282,7 @@ export default function AppointmentDetailScreen() {
           editedText,
           category,
           nextAppointment?.id ?? appointment.id,
+          key,
         ),
       );
     }
@@ -518,9 +524,10 @@ export default function AppointmentDetailScreen() {
               const key = `${template.category}-${text}`;
               const existing = questions.find(
                 (question) =>
-                  question.text === text &&
-                  question.category === template.category &&
-                  question.appointmentId === (nextAppointment?.id ?? appointment.id),
+                  question.appointmentId === (nextAppointment?.id ?? appointment.id) &&
+                  (question.templateKey === key ||
+                    (question.text === text &&
+                      question.category === template.category)),
               );
               const isEditing = selectedSuggestionKey === key;
               return (
@@ -566,6 +573,15 @@ export default function AppointmentDetailScreen() {
                       <Text style={styles.templateQuestion}>
                         {existing?.text ?? text}
                       </Text>
+                      {existing ? (
+                        <QuestionTrackingControls
+                          priority={existing.priority ?? 'normal'}
+                          asked={existing.asked ?? false}
+                          onChange={(updates) =>
+                            updateQuestion({ ...existing, ...updates })
+                          }
+                        />
+                      ) : null}
                       <View style={styles.templateActions}>
                         <AppButton
                           title={existing ? 'Edit' : 'Select'}
@@ -669,6 +685,13 @@ export default function AppointmentDetailScreen() {
               ) : (
                 <>
                   <Text style={styles.templateQuestion}>{question.text}</Text>
+                  <QuestionTrackingControls
+                    priority={question.priority ?? 'normal'}
+                    asked={question.asked ?? false}
+                    onChange={(updates) =>
+                      updateQuestion({ ...question, ...updates })
+                    }
+                  />
                   <View style={styles.templateActions}>
                     <AppButton
                       title="Edit"

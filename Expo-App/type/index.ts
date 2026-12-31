@@ -3,4 +3,4 @@ export type {
   AppointmentStatus,
 } from './appointment';
 export type { Note } from './note';
-export type { Question } from './question';
+export type { Question, QuestionPriority } from './question';
