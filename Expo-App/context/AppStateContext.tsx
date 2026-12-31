@@ -22,6 +22,8 @@ type AppState = {
   questions: Question[];
   setNotificationsEnabled: (enabled: boolean) => Promise<void>;
   addAppointment: (appointment: Appointment) => void;
+  updateAppointment: (appointment: Appointment) => void;
+  deleteAppointment: (appointmentId: string) => void;
   addNote: (note: Note) => void;
   addQuestion: (question: Question) => void;
 };
@@ -74,6 +76,18 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
     setAppointments((current) => [...current, appointment]);
   };
 
+  const updateAppointment = (appointment: Appointment) => {
+    setAppointments((current) =>
+      current.map((item) => (item.id === appointment.id ? appointment : item)),
+    );
+  };
+
+  const deleteAppointment = (appointmentId: string) => {
+    setAppointments((current) =>
+      current.filter((item) => item.id !== appointmentId),
+    );
+  };
+
   const addNote = (note: Note) => {
     setNotes((current) => [...current, note]);
   };
@@ -90,6 +104,8 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       questions,
       setNotificationsEnabled,
       addAppointment,
+      updateAppointment,
+      deleteAppointment,
       addNote,
       addQuestion,
     }),

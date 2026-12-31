@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { AppButton, AppCard } from '../../components';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
+import { AppButton, AppCard, AppInput } from '../../components';
 import { useAppState } from '../../context';
 import { colors, font, spacing } from '../../theme';
 
 export default function AppointmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { appointments } = useAppState();
+  const { appointments, updateAppointment, deleteAppointment } = useAppState();
   const appointment = appointments.find((item) => item.id === id);
+  const [editing, setEditing] = useState(false);
+  const [doctor, setDoctor] = useState(appointment?.clinician ?? '');
+  const [selectedDate, setSelectedDate] = useState(
+    appointment ? new Date(`${appointment.date}T${appointment.time}`) : new Date(),
+  );
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+  const [error, setError] = useState('');
 
   if (!appointment) {
     return (
@@ -20,21 +32,143 @@ export default function AppointmentDetailScreen() {
     );
   }
 
+  const saveAppointment = () => {
+    if (!doctor.trim()) {
+      setError('Enter a doctor name.');
+      return;
+    }
+
+    const date = selectedDate.toISOString().slice(0, 10);
+    const time = selectedDate.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+
+    updateAppointment({
+      ...appointment,
+      title: `Appointment with ${doctor.trim()}`,
+      clinician: doctor.trim(),
+      date,
+      time,
+    });
+    setError('');
+    setEditing(false);
+  };
+
+  const confirmSave = () => {
+    Alert.alert(
+      'Save changes?',
+      'Update this appointment with the new details?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Save', onPress: saveAppointment },
+      ],
+    );
+  };
+
+  const confirmDelete = () => {
+    Alert.alert(
+      'Delete appointment?',
+      'This appointment will be removed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteAppointment(appointment.id);
+            router.back();
+          },
+        },
+      ],
+    );
+  };
+
+  const onDateChange = (
+    _event: DateTimePickerEvent,
+    date?: Date,
+  ) => {
+    if (Platform.OS !== 'ios') setShowDatePicker(false);
+    if (date) {
+      const next = new Date(selectedDate);
+      next.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+      setSelectedDate(next);
+    }
+  };
+
+  const onTimeChange = (
+    _event: DateTimePickerEvent,
+    time?: Date,
+  ) => {
+    if (Platform.OS !== 'ios') setShowTimePicker(false);
+    if (time) {
+      const next = new Date(selectedDate);
+      next.setHours(time.getHours(), time.getMinutes(), 0, 0);
+      setSelectedDate(next);
+    }
+  };
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>Appointment details</Text>
       <AppCard>
         <Text style={styles.cardTitle}>{appointment.title}</Text>
-        <Text style={styles.label}>Date</Text>
-        <Text style={styles.value}>{appointment.date}</Text>
-        <Text style={styles.label}>Time</Text>
-        <Text style={styles.value}>{appointment.time}</Text>
-        {appointment.clinician ? (
+        {editing ? (
           <>
-            <Text style={styles.label}>Doctor</Text>
-            <Text style={styles.value}>{appointment.clinician}</Text>
+            <AppInput
+              label="Doctor"
+              value={doctor}
+              onChangeText={setDoctor}
+              placeholder="Doctor name"
+            />
+            <View style={styles.pickerRow}>
+              <AppButton
+                title={selectedDate.toLocaleDateString()}
+                onPress={() => setShowDatePicker(true)}
+                variant="secondary"
+                style={styles.pickerButton}
+              />
+              <AppButton
+                title={selectedDate.toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                onPress={() => setShowTimePicker(true)}
+                variant="secondary"
+                style={styles.pickerButton}
+              />
+            </View>
+            {showDatePicker ? (
+              <DateTimePicker
+                mode="date"
+                value={selectedDate}
+                onChange={onDateChange}
+              />
+            ) : null}
+            {showTimePicker ? (
+              <DateTimePicker
+                mode="time"
+                value={selectedDate}
+                onChange={onTimeChange}
+              />
+            ) : null}
+            {error ? <Text style={styles.error}>{error}</Text> : null}
           </>
-        ) : null}
+        ) : (
+          <>
+            <Text style={styles.label}>Date</Text>
+            <Text style={styles.value}>{appointment.date}</Text>
+            <Text style={styles.label}>Time</Text>
+            <Text style={styles.value}>{appointment.time}</Text>
+            {appointment.clinician ? (
+              <>
+                <Text style={styles.label}>Doctor</Text>
+                <Text style={styles.value}>{appointment.clinician}</Text>
+              </>
+            ) : null}
+          </>
+        )}
         {appointment.location ? (
           <>
             <Text style={styles.label}>Location</Text>
@@ -49,6 +183,39 @@ export default function AppointmentDetailScreen() {
         ) : null}
         <Text style={styles.status}>{appointment.status}</Text>
       </AppCard>
+      {editing ? (
+        <View style={styles.actions}>
+          <AppButton
+            title="Save"
+            onPress={confirmSave}
+            style={styles.actionButton}
+          />
+          <AppButton
+            title="Cancel"
+            onPress={() => {
+              setEditing(false);
+              setError('');
+              setDoctor(appointment.clinician ?? '');
+            }}
+            variant="secondary"
+            style={styles.actionButton}
+          />
+        </View>
+      ) : (
+        <View style={styles.actions}>
+          <AppButton
+            title="Edit"
+            onPress={() => setEditing(true)}
+            style={styles.actionButton}
+          />
+          <AppButton
+            title="Delete"
+            onPress={confirmDelete}
+            variant="secondary"
+            style={styles.actionButton}
+          />
+        </View>
+      )}
       <AppButton
         title="Back"
         onPress={() => router.back()}
@@ -101,5 +268,27 @@ const styles = StyleSheet.create({
   },
   backButton: {
     marginTop: spacing.lg,
+  },
+  pickerRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  pickerButton: {
+    flex: 1,
+  },
+  error: {
+    color: '#B42318',
+    fontSize: font.size.sm,
+    fontWeight: font.weight.bold,
+    marginTop: spacing.sm,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  actionButton: {
+    flex: 1,
   },
 });
