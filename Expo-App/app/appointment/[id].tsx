@@ -62,6 +62,23 @@ export default function AppointmentDetailScreen() {
       ),
     [linkedNotes],
   );
+  const nextAppointment = useMemo(() => {
+    const now = Date.now();
+    return [...appointments]
+      .sort((first, second) =>
+        `${first.date}T${first.time}`.localeCompare(
+          `${second.date}T${second.time}`,
+        ),
+      )
+      .find((item) => {
+        const timestamp = new Date(`${item.date}T${item.time}`).getTime();
+        return Number.isFinite(timestamp) && timestamp >= now;
+      }) ?? [...appointments].sort((first, second) =>
+        `${first.date}T${first.time}`.localeCompare(
+          `${second.date}T${second.time}`,
+        ),
+      )[0];
+  }, [appointments]);
 
   if (!appointment) {
     return (
@@ -245,7 +262,8 @@ export default function AppointmentDetailScreen() {
     const existing = questions.find(
       (question) =>
         question.text === originalText &&
-        question.category === category,
+        question.category === category &&
+        question.appointmentId === (nextAppointment?.id ?? appointment.id),
     );
 
     if (existing) {
@@ -254,7 +272,13 @@ export default function AppointmentDetailScreen() {
         text: editedText,
       });
     } else {
-      addQuestion(toQuestion(editedText, category));
+      addQuestion(
+        toQuestion(
+          editedText,
+          category,
+          nextAppointment?.id ?? appointment.id,
+        ),
+      );
     }
 
     setSelectedSuggestionKey(key);
@@ -268,7 +292,9 @@ export default function AppointmentDetailScreen() {
       return;
     }
 
-    addQuestion(toQuestion(text, 'custom'));
+    addQuestion(
+      toQuestion(text, 'custom', nextAppointment?.id ?? appointment.id),
+    );
     setCustomQuestionDraft('');
     setCustomQuestionError('');
   };
@@ -287,6 +313,13 @@ export default function AppointmentDetailScreen() {
     setEditingCustomQuestionId(null);
     setEditingCustomQuestionDraft('');
     setCustomQuestionError('');
+  };
+
+  const reassignQuestion = (questionId: string, targetId: string) => {
+    const question = questions.find((item) => item.id === questionId);
+    if (question) {
+      updateQuestion({ ...question, appointmentId: targetId });
+    }
   };
 
   return (
@@ -486,7 +519,8 @@ export default function AppointmentDetailScreen() {
               const existing = questions.find(
                 (question) =>
                   question.text === text &&
-                  question.category === template.category,
+                  question.category === template.category &&
+                  question.appointmentId === (nextAppointment?.id ?? appointment.id),
               );
               const isEditing = selectedSuggestionKey === key;
               return (
@@ -547,6 +581,25 @@ export default function AppointmentDetailScreen() {
                           />
                         ) : null}
                       </View>
+                      {existing ? (
+                        <View style={styles.reassignment}>
+                          <Text style={styles.reassignmentLabel}>Assigned appointment</Text>
+                          {appointments.map((item) => (
+                            <AppButton
+                              key={item.id}
+                              title={
+                                existing.appointmentId === item.id
+                                  ? `Assigned: ${item.date} ${item.time}`
+                                  : `Move to ${item.date} ${item.time}`
+                              }
+                              onPress={() => reassignQuestion(existing.id, item.id)}
+                              disabled={existing.appointmentId === item.id}
+                              variant="secondary"
+                              style={styles.reassignmentButton}
+                            />
+                          ))}
+                        </View>
+                      ) : null}
                     </>
                   )}
                 </View>
@@ -557,6 +610,11 @@ export default function AppointmentDetailScreen() {
       ) : null}
       <AppCard style={styles.templateCard}>
         <Text style={styles.cardTitle}>Custom questions</Text>
+        {nextAppointment ? (
+          <Text style={styles.disclaimer}>
+            New questions are grouped under {nextAppointment.date} at {nextAppointment.time}.
+          </Text>
+        ) : null}
         <AppInput
           label="Question"
           value={customQuestionDraft}
@@ -574,7 +632,12 @@ export default function AppointmentDetailScreen() {
         <AppButton title="Add question" onPress={addCustomQuestion} />
 
         {questions
-          .filter((question) => question.category === 'custom')
+          .filter(
+            (question) =>
+              question.category === 'custom' &&
+              question.appointmentId ===
+                (nextAppointment?.id ?? appointment.id),
+          )
           .map((question) => (
             <View key={question.id} style={styles.customQuestionItem}>
               {editingCustomQuestionId === question.id ? (
@@ -622,6 +685,23 @@ export default function AppointmentDetailScreen() {
                       variant="secondary"
                       style={styles.templateActionButton}
                     />
+                  </View>
+                  <View style={styles.reassignment}>
+                    <Text style={styles.reassignmentLabel}>Assigned appointment</Text>
+                    {appointments.map((item) => (
+                      <AppButton
+                        key={item.id}
+                        title={
+                          question.appointmentId === item.id
+                            ? `Assigned: ${item.date} ${item.time}`
+                            : `Move to ${item.date} ${item.time}`
+                        }
+                        onPress={() => reassignQuestion(question.id, item.id)}
+                        disabled={question.appointmentId === item.id}
+                        variant="secondary"
+                        style={styles.reassignmentButton}
+                      />
+                    ))}
                   </View>
                 </>
               )}
@@ -758,5 +838,17 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     marginTop: spacing.md,
     paddingTop: spacing.md,
+  },
+  reassignment: {
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
+  reassignmentLabel: {
+    color: colors.secondaryText,
+    fontSize: font.size.sm,
+    fontWeight: font.weight.bold,
+  },
+  reassignmentButton: {
+    marginTop: spacing.xs,
   },
 });

@@ -4,4 +4,5 @@ export type Question = {
   answer?: string;
   category?: string;
   createdAt: string;
+  appointmentId?: string;
 };

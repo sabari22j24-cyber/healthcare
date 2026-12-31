@@ -70,11 +70,16 @@ export function matchQuestionTemplates(noteText: string): QuestionTemplate[] {
   );
 }
 
-export function toQuestion(templateText: string, category: string): Question {
+export function toQuestion(
+  templateText: string,
+  category: string,
+  appointmentId?: string,
+): Question {
   return {
     id: `question-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     text: templateText,
     category,
     createdAt: new Date().toISOString(),
+    appointmentId,
   };
 }
