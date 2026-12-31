@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colors, font, spacing } from '../theme';
 
 type MetricCardProps = {
   label: string;
@@ -23,20 +24,20 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   blue: {
-    backgroundColor: '#E7F2F7',
+    backgroundColor: colors.metricBlue,
   },
   green: {
-    backgroundColor: '#E7F3EE',
+    backgroundColor: colors.metricGreen,
   },
   label: {
-    color: '#667D8F',
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.secondaryText,
+    fontSize: font.size.xs,
+    fontWeight: font.weight.bold,
   },
   value: {
-    color: '#15324A',
-    fontSize: 18,
-    fontWeight: '900',
-    marginTop: 10,
+    color: colors.primaryText,
+    fontSize: font.size.xl,
+    fontWeight: font.weight.black,
+    marginTop: spacing.sm,
   },
 });

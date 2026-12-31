@@ -12,6 +12,7 @@ import {
 import { MetricCard } from './components/MetricCard';
 import { NumberField } from './components/NumberField';
 import { calculateRainwater } from './lib/rainwater';
+import { colors, font, spacing } from './theme';
 
 export default function App() {
   const [roofArea, setRoofArea] = useState('120');
@@ -102,70 +103,70 @@ export default function App() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F5F8FC',
+    backgroundColor: colors.background,
   },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.xl,
     paddingTop: 54,
-    paddingBottom: 32,
+    paddingBottom: spacing.xxxl,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 22,
+    marginBottom: spacing.xxl,
   },
   eyebrow: {
-    color: '#22836A',
-    fontSize: 12,
-    fontWeight: '800',
+    color: colors.accent,
+    fontSize: font.size.xs,
+    fontWeight: font.weight.extrabold,
     letterSpacing: 1.8,
   },
   title: {
-    color: '#15324A',
-    fontSize: 27,
-    fontWeight: '800',
+    color: colors.primaryText,
+    fontSize: font.size.title,
+    fontWeight: font.weight.extrabold,
     marginTop: 3,
   },
   resetButton: {
-    backgroundColor: '#E5EDF4',
+    backgroundColor: colors.reset,
     borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   resetText: {
-    color: '#31556F',
-    fontWeight: '700',
+    color: colors.resetText,
+    fontWeight: font.weight.bold,
   },
   hero: {
-    backgroundColor: '#176B87',
+    backgroundColor: colors.primary,
     borderRadius: 24,
-    padding: 24,
+    padding: spacing.xxl,
     marginBottom: 26,
   },
   heroLabel: {
-    color: '#D7EEF5',
-    fontSize: 14,
-    fontWeight: '700',
+    color: colors.heroLabel,
+    fontSize: font.size.md,
+    fontWeight: font.weight.bold,
   },
   heroValue: {
-    color: '#FFFFFF',
-    fontSize: 42,
-    fontWeight: '900',
-    marginTop: 8,
+    color: colors.white,
+    fontSize: font.size.hero,
+    fontWeight: font.weight.black,
+    marginTop: spacing.sm,
   },
   heroUnit: {
-    fontSize: 18,
+    fontSize: font.size.xl,
   },
   heroDetail: {
-    color: '#BCE1EC',
+    color: colors.heroDetail,
     marginTop: 5,
   },
   sectionTitle: {
-    color: '#15324A',
-    fontSize: 18,
-    fontWeight: '800',
-    marginBottom: 12,
+    color: colors.primaryText,
+    fontSize: font.size.xl,
+    fontWeight: font.weight.extrabold,
+    marginBottom: spacing.md,
   },
   metrics: {
     flexDirection: 'row',

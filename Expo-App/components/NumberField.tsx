@@ -1,4 +1,5 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, font, spacing } from '../theme';
 
 type NumberFieldProps = {
   label: string;
@@ -31,18 +32,18 @@ export function NumberField({
 
 const styles = StyleSheet.create({
   field: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#DDE7EF',
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
     borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   label: {
-    color: '#667D8F',
-    fontSize: 13,
-    fontWeight: '700',
+    color: colors.secondaryText,
+    fontSize: font.size.sm,
+    fontWeight: font.weight.bold,
   },
   inputRow: {
     alignItems: 'center',
@@ -50,15 +51,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   input: {
-    color: '#15324A',
+    color: colors.primaryText,
     flex: 1,
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: font.size.xxl,
+    fontWeight: font.weight.extrabold,
     paddingVertical: 4,
   },
   suffix: {
-    color: '#22836A',
-    fontSize: 15,
-    fontWeight: '800',
+    color: colors.accent,
+    fontSize: font.size.lg,
+    fontWeight: font.weight.extrabold,
   },
 });

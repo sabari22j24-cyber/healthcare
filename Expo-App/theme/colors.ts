@@ -1,0 +1,16 @@
+export const colors = {
+  background: '#F5F8FC',
+  surface: '#FFFFFF',
+  primary: '#176B87',
+  primaryText: '#15324A',
+  secondaryText: '#667D8F',
+  accent: '#22836A',
+  reset: '#E5EDF4',
+  resetText: '#31556F',
+  border: '#DDE7EF',
+  heroLabel: '#D7EEF5',
+  heroDetail: '#BCE1EC',
+  white: '#FFFFFF',
+  metricBlue: '#E7F2F7',
+  metricGreen: '#E7F3EE',
+} as const;
