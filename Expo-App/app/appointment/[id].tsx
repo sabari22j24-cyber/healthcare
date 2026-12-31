@@ -11,8 +11,15 @@ import type { Note } from '../../type';
 
 export default function AppointmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { appointments, notes, updateAppointment, deleteAppointment, addNote } =
-    useAppState();
+  const {
+    appointments,
+    notes,
+    updateAppointment,
+    deleteAppointment,
+    addNote,
+    updateNote,
+    deleteNote,
+  } = useAppState();
   const appointment = appointments.find((item) => item.id === id);
   const [editing, setEditing] = useState(false);
   const [doctor, setDoctor] = useState(appointment?.clinician ?? '');
@@ -25,6 +32,9 @@ export default function AppointmentDetailScreen() {
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
   const [noteError, setNoteError] = useState('');
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editNoteTitle, setEditNoteTitle] = useState('');
+  const [editNoteContent, setEditNoteContent] = useState('');
 
   const linkedNotes = appointment
     ? notes.filter((note) => note.appointmentId === appointment.id)
@@ -137,6 +147,60 @@ export default function AppointmentDetailScreen() {
     setNoteTitle('');
     setNoteContent('');
     setNoteError('');
+  };
+
+  const beginEditingNote = (note: Note) => {
+    setEditingNoteId(note.id);
+    setEditNoteTitle(note.title);
+    setEditNoteContent(note.content);
+    setNoteError('');
+  };
+
+  const saveEditedNote = (note: Note) => {
+    if (!editNoteTitle.trim() || !editNoteContent.trim()) {
+      setNoteError('Enter a title and short visit note.');
+      return;
+    }
+
+    updateNote({
+      ...note,
+      title: editNoteTitle.trim(),
+      content: editNoteContent.trim(),
+      updatedAt: new Date().toISOString(),
+    });
+    setEditingNoteId(null);
+    setNoteError('');
+  };
+
+  const confirmSaveNote = (note: Note) => {
+    Alert.alert(
+      'Save note changes?',
+      'Update this visit note?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Save', onPress: () => saveEditedNote(note) },
+      ],
+    );
+  };
+
+  const confirmDeleteNote = (note: Note) => {
+    Alert.alert(
+      'Delete visit note?',
+      'This note will be removed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteNote(note.id);
+            if (editingNoteId === note.id) {
+              setEditingNoteId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -269,8 +333,57 @@ export default function AppointmentDetailScreen() {
         <View style={styles.noteList}>
           {linkedNotes.map((note) => (
             <AppCard key={note.id} style={styles.savedNote}>
-              <Text style={styles.cardTitle}>{note.title}</Text>
-              <Text style={styles.value}>{note.content}</Text>
+              {editingNoteId === note.id ? (
+                <>
+                  <AppInput
+                    label="Title"
+                    value={editNoteTitle}
+                    onChangeText={setEditNoteTitle}
+                  />
+                  <AppInput
+                    label="Short note"
+                    value={editNoteContent}
+                    onChangeText={setEditNoteContent}
+                    multiline
+                    numberOfLines={3}
+                  />
+                  {noteError ? <Text style={styles.error}>{noteError}</Text> : null}
+                  <View style={styles.noteActions}>
+                    <AppButton
+                      title="Save"
+                      onPress={() => confirmSaveNote(note)}
+                      style={styles.noteActionButton}
+                    />
+                    <AppButton
+                      title="Cancel"
+                      onPress={() => {
+                        setEditingNoteId(null);
+                        setNoteError('');
+                      }}
+                      variant="secondary"
+                      style={styles.noteActionButton}
+                    />
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text style={styles.cardTitle}>{note.title}</Text>
+                  <Text style={styles.value}>{note.content}</Text>
+                  <View style={styles.noteActions}>
+                    <AppButton
+                      title="Edit"
+                      onPress={() => beginEditingNote(note)}
+                      style={styles.noteActionButton}
+                    />
+                    <AppButton
+                      title="Delete"
+                      onPress={() => confirmDeleteNote(note)}
+                      variant="secondary"
+                      style={styles.noteActionButton}
+                    />
+                  </View>
+                </>
+              )}
             </AppCard>
           ))}
         </View>
@@ -358,5 +471,13 @@ const styles = StyleSheet.create({
   },
   savedNote: {
     marginBottom: spacing.sm,
+  },
+  noteActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  noteActionButton: {
+    flex: 1,
   },
 });
