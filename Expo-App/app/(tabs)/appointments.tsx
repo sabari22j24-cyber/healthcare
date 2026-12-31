@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
@@ -129,16 +130,26 @@ export default function AppointmentsScreen() {
         <Text style={styles.empty}>No appointments scheduled.</Text>
       ) : (
         sortedAppointments.map((appointment) => (
-          <AppCard key={appointment.id} style={styles.card}>
-            <Text style={styles.cardTitle}>{appointment.title}</Text>
-            <Text style={styles.detail}>
-              {appointment.date} at {appointment.time}
-            </Text>
-            {appointment.clinician ? (
-              <Text style={styles.detail}>{appointment.clinician}</Text>
-            ) : null}
-            <Text style={styles.status}>{appointment.status}</Text>
-          </AppCard>
+          <Pressable
+            key={appointment.id}
+            onPress={() =>
+              router.push({
+                pathname: '/appointment/[id]',
+                params: { id: appointment.id },
+              })
+            }
+          >
+            <AppCard style={styles.card}>
+              <Text style={styles.cardTitle}>{appointment.title}</Text>
+              <Text style={styles.detail}>
+                {appointment.date} at {appointment.time}
+              </Text>
+              {appointment.clinician ? (
+                <Text style={styles.detail}>{appointment.clinician}</Text>
+              ) : null}
+              <Text style={styles.status}>{appointment.status}</Text>
+            </AppCard>
+          </Pressable>
         ))
       )}
     </ScrollView>
