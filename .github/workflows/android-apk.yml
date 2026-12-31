@@ -43,6 +43,10 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Allow time to download Gradle
+        run: sed -i 's/^networkTimeout=10000$/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties
+        working-directory: Expo-App/android
+
       - name: Build debug APK
         run: ./gradlew assembleDebug
         working-directory: Expo-App/android
