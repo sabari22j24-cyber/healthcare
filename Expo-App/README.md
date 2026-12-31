@@ -35,6 +35,10 @@ npm run lint
 npx tsc --noEmit
 ```
 
+## Android APK
+
+Pushing changes to `main` that touch `Expo-App/` starts the **Build Android APK** GitHub Actions workflow. You can also start it manually from the repository's Actions tab. When the run completes, download the `healthcare-organizer-debug-apk` artifact. It is a debug-signed APK for testing, not a Play Store release.
+
 ## Branding assets
 
 The launcher icon, Android adaptive icon layers, splash image, and web favicon use the stethoscope artwork in [`assets/brand/stethoscope.svg`](assets/brand/stethoscope.svg). The Android themed icon uses its single-color variant in [`assets/brand/stethoscope-monochrome.svg`](assets/brand/stethoscope-monochrome.svg). Expo configuration lives in [`app.json`](app.json).
