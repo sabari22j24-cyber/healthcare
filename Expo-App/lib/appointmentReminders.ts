@@ -4,6 +4,7 @@ import type {
   Appointment,
   AppointmentReminderLeadTime,
 } from '../type';
+import { getAppointmentReminderDate } from './reminderDates';
 
 type ScheduleReminderResult = {
   notificationId?: string;
@@ -26,16 +27,11 @@ export async function scheduleAppointmentReminder(
     throw new Error('Local appointment reminders are available on iOS and Android.');
   }
 
-  const appointmentDate = new Date(
-    `${appointment.date}T${appointment.time}`,
-  );
-  if (!Number.isFinite(appointmentDate.getTime())) {
-    throw new Error('The appointment date or time is invalid.');
+  const reminderDate = getAppointmentReminderDate(appointment, leadTime);
+  if (!reminderDate) {
+    await cancelAppointmentReminder(previousNotificationId);
+    return { skipped: false };
   }
-
-  const leadMilliseconds =
-    leadTime === 'one-day' ? 24 * 60 * 60 * 1000 : 7 * 24 * 60 * 60 * 1000;
-  const reminderDate = new Date(appointmentDate.getTime() - leadMilliseconds);
 
   if (reminderDate.getTime() <= Date.now()) {
     await cancelAppointmentReminder(previousNotificationId);

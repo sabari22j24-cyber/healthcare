@@ -47,7 +47,15 @@ export const questionTemplates: QuestionTemplate[] = [
   },
   {
     category: 'exercises',
-    keywords: ['exercise', 'exercises', 'stretch', 'strength', 'pain', 'mobility'],
+    keywords: [
+      'exercise',
+      'exercises',
+      'stretch',
+      'stretching',
+      'strength',
+      'pain',
+      'mobility',
+    ],
     questions: [
       'Which exercises or movements feel comfortable or difficult?',
       'What exercise-related questions should I ask a clinician?',
@@ -64,9 +72,9 @@ export const questionTemplates: QuestionTemplate[] = [
 ];
 
 export function matchQuestionTemplates(noteText: string): QuestionTemplate[] {
-  const text = noteText.toLowerCase();
+  const words = new Set(noteText.toLowerCase().match(/[a-z0-9]+/g) ?? []);
   return questionTemplates.filter((template) =>
-    template.keywords.some((keyword) => text.includes(keyword)),
+    template.keywords.some((keyword) => words.has(keyword)),
   );
 }
 

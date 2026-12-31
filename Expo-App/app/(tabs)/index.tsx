@@ -13,12 +13,13 @@ import { NumberField } from '../../components/NumberField';
 import { AppButton } from '../../components/AppButton';
 import { AppCard } from '../../components/AppCard';
 import { useAppState } from '../../context';
+import { getNextAppointment } from '../../lib/appointmentGrouping';
 import { calculateRainwater } from '../../lib/rainwater';
 import { colors, font, spacing } from '../../theme';
 
 export default function HomeScreen() {
   const { appointments, questions } = useAppState();
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [roofArea, setRoofArea] = useState('120');
   const [rainfall, setRainfall] = useState('900');
   const [efficiency, setEfficiency] = useState('80');
@@ -32,31 +33,14 @@ export default function HomeScreen() {
     [roofArea, rainfall, efficiency],
   );
   useEffect(() => {
-    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
     const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => {
-      clearTimeout(initialTimer);
-      clearInterval(refreshTimer);
-    };
+    return () => clearInterval(refreshTimer);
   }, []);
 
-  const nextAppointment = useMemo(() => {
-    return appointments
-      .filter(
-        (appointment) =>
-          appointment.status === 'scheduled' ||
-          appointment.status === 'rescheduled',
-      )
-      .map((appointment) => ({
-        appointment,
-        timestamp: new Date(
-          `${appointment.date}T${appointment.time}`,
-        ).getTime(),
-      }))
-      .filter(({ timestamp }) => Number.isFinite(timestamp) && timestamp >= now)
-      .sort((first, second) => first.timestamp - second.timestamp)[0]
-      ?.appointment;
-  }, [appointments, now]);
+  const nextAppointment = useMemo(
+    () => getNextAppointment(appointments, now),
+    [appointments, now],
+  );
   const pendingQuestions = useMemo(
     () => questions.filter((question) => question.asked !== true).slice(0, 3),
     [questions],

@@ -33,6 +33,11 @@ import {
   cancelAppointmentReminder,
   scheduleAppointmentReminder,
 } from '../../lib/appointmentReminders';
+import {
+  getNextAppointment,
+  getQuestionsForAppointment,
+  reassignQuestion as assignQuestionToAppointment,
+} from '../../lib/appointmentGrouping';
 
 const reminderOptions: {
   value: AppointmentReminderLeadTime;
@@ -83,15 +88,11 @@ export default function AppointmentDetailScreen() {
   const [customQuestionError, setCustomQuestionError] = useState('');
   const [editingCustomQuestionId, setEditingCustomQuestionId] = useState<string | null>(null);
   const [editingCustomQuestionDraft, setEditingCustomQuestionDraft] = useState('');
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
     const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => {
-      clearTimeout(initialTimer);
-      clearInterval(refreshTimer);
-    };
+    return () => clearInterval(refreshTimer);
   }, []);
 
   const linkedNotes = useMemo(
@@ -110,26 +111,15 @@ export default function AppointmentDetailScreen() {
       ),
     [linkedNotes],
   );
-  const nextAppointment = useMemo(() => {
-    return [...appointments]
-      .sort((first, second) =>
-        `${first.date}T${first.time}`.localeCompare(
-          `${second.date}T${second.time}`,
-        ),
-      )
-      .find((item) => {
-        const timestamp = new Date(`${item.date}T${item.time}`).getTime();
-        return Number.isFinite(timestamp) && timestamp >= now;
-      }) ?? [...appointments].sort((first, second) =>
-        `${first.date}T${first.time}`.localeCompare(
-          `${second.date}T${second.time}`,
-        ),
-      )[0];
-  }, [appointments, now]);
-  const appointmentQuestions = questions.filter(
-    (question) =>
-      question.appointmentId === (nextAppointment?.id ?? appointment?.id),
+  const nextAppointment = useMemo(
+    () => getNextAppointment(appointments, now),
+    [appointments, now],
   );
+  const questionGroupAppointmentId =
+    nextAppointment?.id ?? appointment?.id;
+  const appointmentQuestions = questionGroupAppointmentId
+    ? getQuestionsForAppointment(questions, questionGroupAppointmentId)
+    : [];
 
   if (!appointment) {
     return (
@@ -413,7 +403,7 @@ export default function AppointmentDetailScreen() {
   const reassignQuestion = (questionId: string, targetId: string) => {
     const question = questions.find((item) => item.id === questionId);
     if (question) {
-      updateQuestion({ ...question, appointmentId: targetId });
+      updateQuestion(assignQuestionToAppointment(question, targetId));
     }
   };
 
@@ -794,13 +784,8 @@ export default function AppointmentDetailScreen() {
         ) : null}
         <AppButton title="Add question" onPress={addCustomQuestion} />
 
-        {questions
-          .filter(
-            (question) =>
-              question.category === 'custom' &&
-              question.appointmentId ===
-                (nextAppointment?.id ?? appointment.id),
-          )
+        {appointmentQuestions
+          .filter((question) => question.category === 'custom')
           .map((question) => (
             <View key={question.id} style={styles.customQuestionItem}>
               {editingCustomQuestionId === question.id ? (

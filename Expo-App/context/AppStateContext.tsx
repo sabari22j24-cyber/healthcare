@@ -3,12 +3,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
 import * as Notifications from 'expo-notifications';
 import type { Appointment, Note, Question } from '../type';
+import { appDataReducer, createInitialAppDataState } from '../lib/appData';
 import { readStorage, removeStorage, writeStorage } from '../lib/storage';
 
 const SETTINGS_KEY = '@rainwater-planner/settings';
@@ -43,9 +45,12 @@ type AppStateProviderProps = {
 
 export function AppStateProvider({ children }: AppStateProviderProps) {
   const [notificationsEnabled, setNotificationsState] = useState(true);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [appData, dispatch] = useReducer(
+    appDataReducer,
+    undefined,
+    createInitialAppDataState,
+  );
+  const { appointments, notes, questions } = appData;
   const settingsVersion = useRef(0);
 
   useEffect(() => {
@@ -93,9 +98,7 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       errors.push(storageResult.error);
     }
 
-    setAppointments([]);
-    setNotes([]);
-    setQuestions([]);
+    dispatch({ type: 'clear' });
     setNotificationsState(true);
 
     if (errors.length > 0) {
@@ -104,47 +107,39 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
   };
 
   const addAppointment = (appointment: Appointment) => {
-    setAppointments((current) => [...current, appointment]);
+    dispatch({ type: 'addAppointment', appointment });
   };
 
   const updateAppointment = (appointment: Appointment) => {
-    setAppointments((current) =>
-      current.map((item) => (item.id === appointment.id ? appointment : item)),
-    );
+    dispatch({ type: 'updateAppointment', appointment });
   };
 
   const deleteAppointment = (appointmentId: string) => {
-    setAppointments((current) =>
-      current.filter((item) => item.id !== appointmentId),
-    );
+    dispatch({ type: 'deleteAppointment', appointmentId });
   };
 
   const addNote = (note: Note) => {
-    setNotes((current) => [...current, note]);
+    dispatch({ type: 'addNote', note });
   };
 
   const updateNote = (note: Note) => {
-    setNotes((current) =>
-      current.map((item) => (item.id === note.id ? note : item)),
-    );
+    dispatch({ type: 'updateNote', note });
   };
 
   const deleteNote = (noteId: string) => {
-    setNotes((current) => current.filter((item) => item.id !== noteId));
+    dispatch({ type: 'deleteNote', noteId });
   };
 
   const addQuestion = (question: Question) => {
-    setQuestions((current) => [...current, question]);
+    dispatch({ type: 'addQuestion', question });
   };
 
   const updateQuestion = (question: Question) => {
-    setQuestions((current) =>
-      current.map((item) => (item.id === question.id ? question : item)),
-    );
+    dispatch({ type: 'updateQuestion', question });
   };
 
   const deleteQuestion = (questionId: string) => {
-    setQuestions((current) => current.filter((item) => item.id !== questionId));
+    dispatch({ type: 'deleteQuestion', questionId });
   };
 
   const value = useMemo<AppState>(

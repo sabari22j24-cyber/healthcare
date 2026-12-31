@@ -21,6 +21,7 @@ import { colors, font, spacing } from '../../theme';
 import { AppButton, AppInput, AppCard } from '../../components';
 import { useAppState } from '../../context';
 import { scheduleAppointmentReminder } from '../../lib/appointmentReminders';
+import { sortAppointmentsSoonestFirst } from '../../lib/appointmentGrouping';
 
 const reminderOptions: {
   value: AppointmentReminderLeadTime;
@@ -38,7 +39,7 @@ export default function AppointmentsScreen() {
   const [selectedTime, setSelectedTime] = useState(new Date());
   const [selectedReminder, setSelectedReminder] =
     useState<AppointmentReminderLeadTime>('none');
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
@@ -50,18 +51,14 @@ export default function AppointmentsScreen() {
     'all',
   );
   useEffect(() => {
-    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
     const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => {
-      clearTimeout(initialTimer);
-      clearInterval(refreshTimer);
-    };
+    return () => clearInterval(refreshTimer);
   }, []);
 
   const filteredAppointments = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return [...appointments]
+    return sortAppointmentsSoonestFirst(appointments)
       .filter((appointment) => {
         const matchesSearch =
           !query ||
@@ -90,12 +87,7 @@ export default function AppointmentsScreen() {
             timestamp < now);
 
         return matchesSearch && matchesStatus && matchesDate;
-      })
-      .sort((first, second) =>
-        `${first.date}T${first.time}`.localeCompare(
-          `${second.date}T${second.time}`,
-        ),
-      );
+      });
   }, [appointments, search, statusFilter, dateFilter, now]);
 
   const statuses: (AppointmentStatus | 'all')[] = [
