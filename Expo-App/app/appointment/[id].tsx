@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker, {
@@ -8,17 +8,23 @@ import { AppButton, AppCard, AppInput } from '../../components';
 import { useAppState } from '../../context';
 import { colors, font, spacing } from '../../theme';
 import type { Note } from '../../type';
+import {
+  matchQuestionTemplates,
+  toQuestion,
+} from '../../lib/questionTemplates';
 
 export default function AppointmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const {
     appointments,
     notes,
+    questions,
     updateAppointment,
     deleteAppointment,
     addNote,
     updateNote,
     deleteNote,
+    addQuestion,
   } = useAppState();
   const appointment = appointments.find((item) => item.id === id);
   const [editing, setEditing] = useState(false);
@@ -39,6 +45,15 @@ export default function AppointmentDetailScreen() {
   const linkedNotes = appointment
     ? notes.filter((note) => note.appointmentId === appointment.id)
     : [];
+  const matchedTemplates = useMemo(
+    () =>
+      matchQuestionTemplates(
+        linkedNotes
+          .map((note) => `${note.title} ${note.content}`)
+          .join(' '),
+      ),
+    [linkedNotes],
+  );
 
   if (!appointment) {
     return (
@@ -388,6 +403,39 @@ export default function AppointmentDetailScreen() {
           ))}
         </View>
       ) : null}
+      {matchedTemplates.length > 0 ? (
+        <AppCard style={styles.templateCard}>
+          <Text style={styles.cardTitle}>Suggested visit questions</Text>
+          <Text style={styles.disclaimer}>
+            Offline prompts for discussion with a clinician. This does not provide medical advice.
+          </Text>
+          {matchedTemplates.map((template) =>
+            template.questions.map((text) => {
+              const alreadyAdded = questions.some(
+                (question) =>
+                  question.text === text &&
+                  question.category === template.category,
+              );
+              return (
+                <View key={`${template.category}-${text}`} style={styles.templateItem}>
+                  <Text style={styles.templateCategory}>
+                    {template.category}
+                  </Text>
+                  <Text style={styles.templateQuestion}>{text}</Text>
+                  <AppButton
+                    title={alreadyAdded ? 'Added' : 'Add question'}
+                    onPress={() =>
+                      addQuestion(toQuestion(text, template.category))
+                    }
+                    disabled={alreadyAdded}
+                    variant="secondary"
+                  />
+                </View>
+              );
+            }),
+          )}
+        </AppCard>
+      ) : null}
       <AppButton
         title="Back"
         onPress={() => router.back()}
@@ -479,5 +527,31 @@ const styles = StyleSheet.create({
   },
   noteActionButton: {
     flex: 1,
+  },
+  templateCard: {
+    marginTop: spacing.lg,
+  },
+  disclaimer: {
+    color: colors.secondaryText,
+    fontSize: font.size.sm,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  templateItem: {
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    paddingTop: spacing.md,
+    marginTop: spacing.sm,
+  },
+  templateCategory: {
+    color: colors.accent,
+    fontSize: font.size.xs,
+    fontWeight: font.weight.bold,
+    textTransform: 'uppercase',
+  },
+  templateQuestion: {
+    color: colors.primaryText,
+    fontSize: font.size.md,
+    marginVertical: spacing.sm,
   },
 });
