@@ -25,6 +25,8 @@ export default function AppointmentDetailScreen() {
     updateNote,
     deleteNote,
     addQuestion,
+    updateQuestion,
+    deleteQuestion,
   } = useAppState();
   const appointment = appointments.find((item) => item.id === id);
   const [editing, setEditing] = useState(false);
@@ -41,6 +43,8 @@ export default function AppointmentDetailScreen() {
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editNoteTitle, setEditNoteTitle] = useState('');
   const [editNoteContent, setEditNoteContent] = useState('');
+  const [selectedSuggestionKey, setSelectedSuggestionKey] = useState<string | null>(null);
+  const [suggestionDraft, setSuggestionDraft] = useState('');
 
   const linkedNotes = appointment
     ? notes.filter((note) => note.appointmentId === appointment.id)
@@ -216,6 +220,41 @@ export default function AppointmentDetailScreen() {
         },
       ],
     );
+  };
+
+  const beginSuggestion = (key: string, text: string) => {
+    setSelectedSuggestionKey(key);
+    setSuggestionDraft(text);
+  };
+
+  const saveSuggestion = (
+    key: string,
+    category: string,
+    originalText: string,
+  ) => {
+    const editedText = suggestionDraft.trim();
+    if (!editedText) {
+      setError('Enter a question before saving.');
+      return;
+    }
+
+    const existing = questions.find(
+      (question) =>
+        question.text === originalText &&
+        question.category === category,
+    );
+
+    if (existing) {
+      updateQuestion({
+        ...existing,
+        text: editedText,
+      });
+    } else {
+      addQuestion(toQuestion(editedText, category));
+    }
+
+    setSelectedSuggestionKey(key);
+    setError('');
   };
 
   return (
@@ -411,25 +450,73 @@ export default function AppointmentDetailScreen() {
           </Text>
           {matchedTemplates.map((template) =>
             template.questions.map((text) => {
-              const alreadyAdded = questions.some(
+              const key = `${template.category}-${text}`;
+              const existing = questions.find(
                 (question) =>
                   question.text === text &&
                   question.category === template.category,
               );
+              const isEditing = selectedSuggestionKey === key;
               return (
-                <View key={`${template.category}-${text}`} style={styles.templateItem}>
+                <View key={key} style={styles.templateItem}>
                   <Text style={styles.templateCategory}>
                     {template.category}
                   </Text>
-                  <Text style={styles.templateQuestion}>{text}</Text>
-                  <AppButton
-                    title={alreadyAdded ? 'Added' : 'Add question'}
-                    onPress={() =>
-                      addQuestion(toQuestion(text, template.category))
-                    }
-                    disabled={alreadyAdded}
-                    variant="secondary"
-                  />
+                  {isEditing ? (
+                    <>
+                      <AppInput
+                        label="Question"
+                        value={suggestionDraft}
+                        onChangeText={setSuggestionDraft}
+                        multiline
+                        numberOfLines={2}
+                      />
+                      {error ? <Text style={styles.error}>{error}</Text> : null}
+                      <View style={styles.templateActions}>
+                        <AppButton
+                          title="Save"
+                          onPress={() =>
+                            saveSuggestion(
+                              key,
+                              template.category,
+                              text,
+                            )
+                          }
+                          style={styles.templateActionButton}
+                        />
+                        <AppButton
+                          title="Cancel"
+                          onPress={() => {
+                            setSelectedSuggestionKey(null);
+                            setError('');
+                          }}
+                          variant="secondary"
+                          style={styles.templateActionButton}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.templateQuestion}>
+                        {existing?.text ?? text}
+                      </Text>
+                      <View style={styles.templateActions}>
+                        <AppButton
+                          title={existing ? 'Edit' : 'Select'}
+                          onPress={() => beginSuggestion(key, existing?.text ?? text)}
+                          style={styles.templateActionButton}
+                        />
+                        {existing ? (
+                          <AppButton
+                            title="Remove"
+                            onPress={() => deleteQuestion(existing.id)}
+                            variant="secondary"
+                            style={styles.templateActionButton}
+                          />
+                        ) : null}
+                      </View>
+                    </>
+                  )}
                 </View>
               );
             }),
@@ -553,5 +640,12 @@ const styles = StyleSheet.create({
     color: colors.primaryText,
     fontSize: font.size.md,
     marginVertical: spacing.sm,
+  },
+  templateActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  templateActionButton: {
+    flex: 1,
   },
 });

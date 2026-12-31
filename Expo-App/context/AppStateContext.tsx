@@ -28,6 +28,8 @@ type AppState = {
   updateNote: (note: Note) => void;
   deleteNote: (noteId: string) => void;
   addQuestion: (question: Question) => void;
+  updateQuestion: (question: Question) => void;
+  deleteQuestion: (questionId: string) => void;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -108,6 +110,16 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
     setQuestions((current) => [...current, question]);
   };
 
+  const updateQuestion = (question: Question) => {
+    setQuestions((current) =>
+      current.map((item) => (item.id === question.id ? question : item)),
+    );
+  };
+
+  const deleteQuestion = (questionId: string) => {
+    setQuestions((current) => current.filter((item) => item.id !== questionId));
+  };
+
   const value = useMemo<AppState>(
     () => ({
       notificationsEnabled,
@@ -122,6 +134,8 @@ export function AppStateProvider({ children }: AppStateProviderProps) {
       updateNote,
       deleteNote,
       addQuestion,
+      updateQuestion,
+      deleteQuestion,
     }),
     [notificationsEnabled, appointments, notes, questions],
   );
