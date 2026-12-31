@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker, {
   type DateTimePickerEvent,
@@ -16,6 +16,15 @@ export default function AppointmentsScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
+  const sortedAppointments = useMemo(
+    () =>
+      [...appointments].sort((first, second) =>
+        `${first.date}T${first.time}`.localeCompare(
+          `${second.date}T${second.time}`,
+        ),
+      ),
+    [appointments],
+  );
 
   const submitAppointment = () => {
     if (!doctor.trim()) {
@@ -119,7 +128,7 @@ export default function AppointmentsScreen() {
       {appointments.length === 0 ? (
         <Text style={styles.empty}>No appointments scheduled.</Text>
       ) : (
-        appointments.map((appointment) => (
+        sortedAppointments.map((appointment) => (
           <AppCard key={appointment.id} style={styles.card}>
             <Text style={styles.cardTitle}>{appointment.title}</Text>
             <Text style={styles.detail}>
