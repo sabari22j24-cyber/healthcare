@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,6 +18,7 @@ import { colors, font, spacing } from '../../theme';
 
 export default function HomeScreen() {
   const { appointments, questions } = useAppState();
+  const [now, setNow] = useState(0);
   const [roofArea, setRoofArea] = useState('120');
   const [rainfall, setRainfall] = useState('900');
   const [efficiency, setEfficiency] = useState('80');
@@ -30,8 +31,16 @@ export default function HomeScreen() {
     }),
     [roofArea, rainfall, efficiency],
   );
+  useEffect(() => {
+    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
+    const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(refreshTimer);
+    };
+  }, []);
+
   const nextAppointment = useMemo(() => {
-    const now = Date.now();
     return appointments
       .filter(
         (appointment) =>
@@ -47,7 +56,7 @@ export default function HomeScreen() {
       .filter(({ timestamp }) => Number.isFinite(timestamp) && timestamp >= now)
       .sort((first, second) => first.timestamp - second.timestamp)[0]
       ?.appointment;
-  }, [appointments]);
+  }, [appointments, now]);
   const pendingQuestions = useMemo(
     () => questions.filter((question) => question.asked !== true).slice(0, 3),
     [questions],

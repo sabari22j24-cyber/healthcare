@@ -4,6 +4,8 @@ export type AppointmentStatus =
   | 'cancelled'
   | 'rescheduled';
 
+export type AppointmentReminderLeadTime = 'none' | 'one-day' | 'one-week';
+
 export type Appointment = {
   id: string;
   title: string;
@@ -13,4 +15,6 @@ export type Appointment = {
   location?: string;
   status: AppointmentStatus;
   notes?: string;
+  reminderLeadTime?: AppointmentReminderLeadTime;
+  reminderNotificationId?: string;
 };

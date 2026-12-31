@@ -1,19 +1,44 @@
-import { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { router } from 'expo-router';
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import type { Appointment, AppointmentStatus } from '../../type';
+import type {
+  Appointment,
+  AppointmentReminderLeadTime,
+  AppointmentStatus,
+} from '../../type';
 import { colors, font, spacing } from '../../theme';
 import { AppButton, AppInput, AppCard } from '../../components';
 import { useAppState } from '../../context';
+import { scheduleAppointmentReminder } from '../../lib/appointmentReminders';
+
+const reminderOptions: {
+  value: AppointmentReminderLeadTime;
+  label: string;
+}[] = [
+  { value: 'none', label: 'None' },
+  { value: 'one-day', label: '1 day' },
+  { value: 'one-week', label: '1 week' },
+];
 
 export default function AppointmentsScreen() {
   const { appointments, addAppointment } = useAppState();
   const [doctor, setDoctor] = useState('');
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [selectedTime, setSelectedTime] = useState(new Date());
+  const [selectedReminder, setSelectedReminder] =
+    useState<AppointmentReminderLeadTime>('none');
+  const [now, setNow] = useState(0);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [error, setError] = useState('');
@@ -24,9 +49,17 @@ export default function AppointmentsScreen() {
   const [dateFilter, setDateFilter] = useState<'all' | 'upcoming' | 'past'>(
     'all',
   );
+  useEffect(() => {
+    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
+    const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(refreshTimer);
+    };
+  }, []);
+
   const filteredAppointments = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const now = Date.now();
 
     return [...appointments]
       .filter((appointment) => {
@@ -63,46 +96,81 @@ export default function AppointmentsScreen() {
           `${second.date}T${second.time}`,
         ),
       );
-  }, [appointments, search, statusFilter, dateFilter]);
+  }, [appointments, search, statusFilter, dateFilter, now]);
 
-  const statuses: Array<AppointmentStatus | 'all'> = [
+  const statuses: (AppointmentStatus | 'all')[] = [
     'all',
     'scheduled',
     'rescheduled',
     'completed',
     'cancelled',
   ];
-  const dateRanges: Array<'all' | 'upcoming' | 'past'> = [
+  const dateRanges: ('all' | 'upcoming' | 'past')[] = [
     'all',
     'upcoming',
     'past',
   ];
 
-  const submitAppointment = () => {
+  const submitAppointment = async () => {
     if (!doctor.trim()) {
       setError('Enter a doctor, date, and time.');
       return;
     }
 
-    const date = selectedDate.toISOString().slice(0, 10);
+    const date = [
+      selectedDate.getFullYear(),
+      `${selectedDate.getMonth() + 1}`.padStart(2, '0'),
+      `${selectedDate.getDate()}`.padStart(2, '0'),
+    ].join('-');
     const time = selectedTime.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
     });
 
-    const appointment: Appointment = {
+    let appointment: Appointment = {
       id: `${Date.now()}`,
       title: `Appointment with ${doctor.trim()}`,
       clinician: doctor.trim(),
       date: date.trim(),
       time: time.trim(),
       status: 'scheduled',
+      reminderLeadTime: selectedReminder,
     };
+
+    let reminderNotice = '';
+    try {
+      const result = await scheduleAppointmentReminder(
+        appointment,
+        selectedReminder,
+      );
+      appointment = {
+        ...appointment,
+        reminderLeadTime: result.skipped ? 'none' : selectedReminder,
+        reminderNotificationId: result.notificationId,
+      };
+      if (result.skipped) {
+        reminderNotice = 'The reminder time has already passed.';
+      }
+    } catch (scheduleError) {
+      const message =
+        scheduleError instanceof Error
+          ? scheduleError.message
+          : 'Unable to schedule the reminder.';
+      reminderNotice = `Appointment saved without a reminder. ${message}`;
+      appointment = {
+        ...appointment,
+        reminderLeadTime: 'none',
+      };
+    }
 
     addAppointment(appointment);
     setDoctor('');
+    setSelectedReminder('none');
     setError('');
+    if (reminderNotice) {
+      Alert.alert('Reminder not scheduled', reminderNotice);
+    }
   };
 
   const onDateChange = (
@@ -158,6 +226,18 @@ export default function AppointmentsScreen() {
             variant="secondary"
             style={styles.pickerButton}
           />
+        </View>
+        <Text style={styles.formLabel}>Reminder</Text>
+        <View style={styles.pickerRow}>
+          {reminderOptions.map((option) => (
+            <AppButton
+              key={option.value}
+              title={option.label}
+              onPress={() => setSelectedReminder(option.value)}
+              variant={selectedReminder === option.value ? 'primary' : 'secondary'}
+              style={styles.pickerButton}
+            />
+          ))}
         </View>
         {showDatePicker ? (
           <DateTimePicker
@@ -248,6 +328,7 @@ const styles = StyleSheet.create({
   title: { color: colors.primaryText, fontSize: font.size.title, fontWeight: font.weight.extrabold, marginBottom: spacing.xl },
   formCard: { marginBottom: spacing.xl },
   formTitle: { color: colors.primaryText, fontSize: font.size.xl, fontWeight: font.weight.bold, marginBottom: spacing.md },
+  formLabel: { color: colors.secondaryText, fontSize: font.size.sm, fontWeight: font.weight.bold, marginBottom: spacing.xs },
   pickerRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   pickerButton: { flex: 1, minWidth: 0 },
   card: { marginBottom: spacing.md },

@@ -1,5 +1,6 @@
 export type {
   Appointment,
+  AppointmentReminderLeadTime,
   AppointmentStatus,
 } from './appointment';
 export type { Note } from './note';

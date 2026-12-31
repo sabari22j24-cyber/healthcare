@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   Alert,
@@ -20,11 +20,28 @@ import {
 } from '../../components';
 import { useAppState } from '../../context';
 import { colors, font, spacing } from '../../theme';
-import type { Note } from '../../type';
+import type {
+  Appointment,
+  AppointmentReminderLeadTime,
+  Note,
+} from '../../type';
 import {
   matchQuestionTemplates,
   toQuestion,
 } from '../../lib/questionTemplates';
+import {
+  cancelAppointmentReminder,
+  scheduleAppointmentReminder,
+} from '../../lib/appointmentReminders';
+
+const reminderOptions: {
+  value: AppointmentReminderLeadTime;
+  label: string;
+}[] = [
+  { value: 'none', label: 'None' },
+  { value: 'one-day', label: '1 day before' },
+  { value: 'one-week', label: '1 week before' },
+];
 
 export default function AppointmentDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,6 +66,10 @@ export default function AppointmentDetailScreen() {
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [selectedReminder, setSelectedReminder] =
+    useState<AppointmentReminderLeadTime>(
+      appointment?.reminderLeadTime ?? 'none',
+    );
   const [error, setError] = useState('');
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
@@ -62,10 +83,24 @@ export default function AppointmentDetailScreen() {
   const [customQuestionError, setCustomQuestionError] = useState('');
   const [editingCustomQuestionId, setEditingCustomQuestionId] = useState<string | null>(null);
   const [editingCustomQuestionDraft, setEditingCustomQuestionDraft] = useState('');
+  const [now, setNow] = useState(0);
 
-  const linkedNotes = appointment
-    ? notes.filter((note) => note.appointmentId === appointment.id)
-    : [];
+  useEffect(() => {
+    const initialTimer = setTimeout(() => setNow(Date.now()), 0);
+    const refreshTimer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(refreshTimer);
+    };
+  }, []);
+
+  const linkedNotes = useMemo(
+    () =>
+      appointment
+        ? notes.filter((note) => note.appointmentId === appointment.id)
+        : [],
+    [notes, appointment],
+  );
   const matchedTemplates = useMemo(
     () =>
       matchQuestionTemplates(
@@ -76,7 +111,6 @@ export default function AppointmentDetailScreen() {
     [linkedNotes],
   );
   const nextAppointment = useMemo(() => {
-    const now = Date.now();
     return [...appointments]
       .sort((first, second) =>
         `${first.date}T${first.time}`.localeCompare(
@@ -91,7 +125,7 @@ export default function AppointmentDetailScreen() {
           `${second.date}T${second.time}`,
         ),
       )[0];
-  }, [appointments]);
+  }, [appointments, now]);
   const appointmentQuestions = questions.filter(
     (question) =>
       question.appointmentId === (nextAppointment?.id ?? appointment?.id),
@@ -108,26 +142,58 @@ export default function AppointmentDetailScreen() {
     );
   }
 
-  const saveAppointment = () => {
+  const saveAppointment = async () => {
     if (!doctor.trim()) {
       setError('Enter a doctor name.');
       return;
     }
 
-    const date = selectedDate.toISOString().slice(0, 10);
+    const date = [
+      selectedDate.getFullYear(),
+      `${selectedDate.getMonth() + 1}`.padStart(2, '0'),
+      `${selectedDate.getDate()}`.padStart(2, '0'),
+    ].join('-');
     const time = selectedDate.toLocaleTimeString([], {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
     });
 
-    updateAppointment({
+    const updatedAppointment: Appointment = {
       ...appointment,
       title: `Appointment with ${doctor.trim()}`,
       clinician: doctor.trim(),
       date,
       time,
-    });
+    };
+
+    try {
+      const reminder = await scheduleAppointmentReminder(
+        updatedAppointment,
+        selectedReminder,
+        appointment.reminderNotificationId,
+      );
+      updateAppointment({
+        ...updatedAppointment,
+        reminderLeadTime: reminder.skipped ? 'none' : selectedReminder,
+        reminderNotificationId: reminder.notificationId,
+      });
+      if (reminder.skipped) {
+        Alert.alert(
+          'Appointment updated',
+          'The selected reminder time has already passed, so no reminder was scheduled.',
+        );
+      }
+    } catch (scheduleError) {
+      const message =
+        scheduleError instanceof Error
+          ? scheduleError.message
+          : 'Unable to update the appointment reminder.';
+      setError(message);
+      Alert.alert('Reminder not updated', message);
+      return;
+    }
+
     setError('');
     setEditing(false);
   };
@@ -138,7 +204,7 @@ export default function AppointmentDetailScreen() {
       'Update this appointment with the new details?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Save', onPress: saveAppointment },
+        { text: 'Save', onPress: () => void saveAppointment() },
       ],
     );
   };
@@ -152,13 +218,24 @@ export default function AppointmentDetailScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
-            deleteAppointment(appointment.id);
-            router.back();
-          },
+          onPress: () => void removeAppointment(),
         },
       ],
     );
+  };
+
+  const removeAppointment = async () => {
+    try {
+      await cancelAppointmentReminder(appointment.reminderNotificationId);
+      deleteAppointment(appointment.id);
+      router.back();
+    } catch (removeError) {
+      const message =
+        removeError instanceof Error
+          ? removeError.message
+          : 'Unable to cancel the appointment reminder.';
+      Alert.alert('Appointment not deleted', message);
+    }
   };
 
   const onDateChange = (
@@ -193,7 +270,7 @@ export default function AppointmentDetailScreen() {
 
     const now = new Date().toISOString();
     const note: Note = {
-      id: `note-${Date.now()}`,
+      id: `note-${now}-${notes.length}`,
       title: noteTitle.trim(),
       content: noteContent.trim(),
       createdAt: now,
@@ -382,6 +459,20 @@ export default function AppointmentDetailScreen() {
               onChangeText={setDoctor}
               placeholder="Doctor name"
             />
+            <Text style={styles.formLabel}>Reminder</Text>
+            <View style={styles.pickerRow}>
+              {reminderOptions.map((option) => (
+                <AppButton
+                  key={option.value}
+                  title={option.label}
+                  onPress={() => setSelectedReminder(option.value)}
+                  variant={
+                    selectedReminder === option.value ? 'primary' : 'secondary'
+                  }
+                  style={styles.pickerButton}
+                />
+              ))}
+            </View>
             <View style={styles.pickerRow}>
               <AppButton
                 title={selectedDate.toLocaleDateString()}
@@ -427,6 +518,14 @@ export default function AppointmentDetailScreen() {
                 <Text style={styles.value}>{appointment.clinician}</Text>
               </>
             ) : null}
+            <Text style={styles.label}>Reminder</Text>
+            <Text style={styles.value}>
+              {appointment.reminderLeadTime === 'one-day'
+                ? '1 day before'
+                : appointment.reminderLeadTime === 'one-week'
+                  ? '1 week before'
+                  : 'None'}
+            </Text>
           </>
         )}
         {appointment.location ? (
@@ -836,6 +935,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     marginTop: spacing.md,
+  },
+  formLabel: {
+    color: colors.secondaryText,
+    fontSize: font.size.sm,
+    fontWeight: font.weight.bold,
+    marginBottom: spacing.xs,
   },
   pickerButton: {
     flex: 1,
