@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { colors, font, spacing } from '../theme';
+import { AppCard } from './AppCard';
 
 type MetricCardProps = {
   label: string;
@@ -9,10 +10,12 @@ type MetricCardProps = {
 
 export function MetricCard({ label, value, tone }: MetricCardProps) {
   return (
-    <View style={[styles.card, tone === 'blue' ? styles.blue : styles.green]}>
+    <AppCard
+      style={[styles.card, tone === 'blue' ? styles.blue : styles.green]}
+    >
       <Text style={styles.label}>{label}</Text>
       <Text style={styles.value}>{value}</Text>
-    </View>
+    </AppCard>
   );
 }
 

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 import { MetricCard } from '../../components/MetricCard';
 import { NumberField } from '../../components/NumberField';
+import { AppButton } from '../../components/AppButton';
 import { calculateRainwater } from '../../lib/rainwater';
 import { colors, font, spacing } from '../../theme';
 
@@ -44,9 +44,12 @@ export default function HomeScreen() {
             <Text style={styles.eyebrow}>RAINWATER</Text>
             <Text style={styles.title}>Collection planner</Text>
           </View>
-          <Pressable onPress={reset} style={styles.resetButton}>
-            <Text style={styles.resetText}>Reset</Text>
-          </Pressable>
+          <AppButton
+            onPress={reset}
+            title="Reset"
+            variant="secondary"
+            style={styles.resetButton}
+          />
         </View>
 
         <View style={styles.hero}>
